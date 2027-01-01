@@ -3,9 +3,6 @@ name: Build SpiceFlow Admin APK
 on:
   push:
     branches: [ main, master ]
-    paths:
-      - 'admin_apk/**'
-      - '.github/workflows/**'
   workflow_dispatch:
 
 jobs:
@@ -29,29 +26,37 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Find Flutter Project Folder
+        id: find_app
+        run: |
+          PUBSPEC=$(find . -maxdepth 3 -name "pubspec.yaml" | head -n 1)
+          if [ -z "$PUBSPEC" ]; then
+            echo "ERROR: pubspec.yaml not found in this repository!"
+            ls -la
+            exit 1
+          fi
+          APP_DIR=$(dirname "$PUBSPEC")
+          echo "Found Flutter project at: $APP_DIR"
+          echo "app_dir=$APP_DIR" >> $GITHUB_OUTPUT
+
       - name: Ensure Android Folder Exists
-        working-directory: admin_apk
+        working-directory: ${{ steps.find_app.outputs.app_dir }}
         run: |
           if [ ! -d "android" ]; then
             flutter create . --org com.spiceflow --project-name spiceflow_admin
           fi
 
       - name: Install Flutter Dependencies
-        working-directory: admin_apk
+        working-directory: ${{ steps.find_app.outputs.app_dir }}
         run: flutter pub get
 
-      - name: Run Static Analysis (Non-blocking)
-        working-directory: admin_apk
-        continue-on-error: true
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-
       - name: Build Universal Release APK
-        working-directory: admin_apk
+        working-directory: ${{ steps.find_app.outputs.app_dir }}
         run: flutter build apk --release
 
       - name: Upload SpiceFlow Admin APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: SpiceFlow-Admin-APK
-          path: admin_apk/build/app/outputs/flutter-apk/app-release.apk
+          path: ${{ steps.find_app.outputs.app_dir }}/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
