@@ -37,6 +37,7 @@ jobs:
         working-directory: admin_apk
         run: flutter analyze --no-fatal-infos
 
+      
       - name: Build Release APK
         working-directory: admin_apk
         run: flutter build apk --release --split-per-abi
